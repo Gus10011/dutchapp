@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dutch Practice — English → Dutch</title>
+  <style>
+    :root {
+      --bg:#0b1020;
+      --card:#121a33;
+      --text:#e9eefc;
+      --muted:#aab6e6;
+      --accent:#6aa6ff;
+      --ok:#52d18d;
+      --bad:#ff6a6a;
+    }
+    body {
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:var(--bg);
+      color:var(--text);
+    }
+    .wrap {
+      max-width: 1000px;
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+    .grid {
+      display:grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap:16px;
+    }
+    .card {
+      background:var(--card);
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:14px;
+      padding:16px;
+    }
+    h1 { font-size:20px; margin:0 0 12px; }
+    label { display:block; font-size:12px; color:var(--muted); margin:10px 0 6px; }
+    textarea, select {
+      width:100%;
+      box-sizing:border-box;
+      background:rgba(0,0,0,.2);
+      color:var(--text);
+      border:1px solid rgba(255,255,255,.1);
+      border-radius:10px;
+      padding:10px;
+    }
+    textarea { min-height:110px; resize:vertical; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; }
+    button {
+      background:var(--accent);
+      border:0;
+      color:#08122a;
+      font-weight:700;
+      padding:10px 14px;
+      border-radius:10px;
+      cursor:pointer;
+    }
+    button:disabled { opacity:.6; }
+    .pill {
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      padding:6px 10px;
+      border:1px solid rgba(255,255,255,.1);
+      border-radius:999px;
+      font-size:12px;
+      color:var(--muted);
+    }
+    .small { font-size:12px; color:var(--muted); }
+    .box {
+      background:rgba(0,0,0,.2);
+      border:1px solid rgba(255,255,255,.1);
+      border-radius:12px;
+      padding:10px;
+    }
+    pre { margin:0; white-space:pre-wrap; }
+    h2 {
+      font-size:13px;
+      margin:14px 0 6px;
+      text-transform:uppercase;
+      letter-spacing:.05em;
+      color:var(--muted);
+    }
+    .score {
+      font-size:28px;
+      font-weight:800;
+    }
+    .ok { color:var(--ok); }
+    .bad { color:var(--bad); }
+    ul { margin:6px 0 0 18px; }
+    @media(max-width:900px){
+      .grid{grid-template-columns:1fr;}
+    }
+  </style>
+</head>
+
+<body>
+<div class="wrap">
+  <div class="card" style="margin-bottom:16px;">
+    <h1>Dutch Practice — English → Dutch</h1>
+    <div class="small">
+      Translate → get corrections → explanation → targeted follow-up exercises.
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- INPUT -->
+    <div class="card">
+      <div class="row">
+        <div>
+          <label>Level</label>
+          <select id="level">
+            <option>B1</option>
+            <option>B2</option>
+            <option>A2</option>
+          </select>
+        </div>
+        <div>
+          <label>Focus</label>
+          <select id="focus">
+            <option value="general">General</option>
+            <option value="vaste_combinaties">Vaste combinaties</option>
+            <option value="word_order">Woordvolgorde</option>
+            <option value="articles">De / het</option>
+            <option value="strong_verbs">Sterke werkwoorden</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Vocabulary list (optional)</label>
+      <textarea id="vocab" placeholder="zich aanpassen aan
+aandacht besteden aan
+weliswaar
+het overleg"></textarea>
+
+      <label>English sentence</label>
+      <textarea id="english" placeholder="The delay is related to both the weather and vessel availability."></textarea>
+
+      <label>Your Dutch translation</label>
+      <textarea id="dutch" placeholder="De vertraging heeft te maken met..."></textarea>
+
+      <div class="row" style="margin-top:10px;">
+        <label class="pill"><input type="checkbox" id="noHints"> No hints</label>
+        <label class="pill"><input type="checkbox" id="strict" checked> Strict</label>
+        <button id="check">Check</button>
+      </div>
+    </div>
+
+    <!-- OUTPUT -->
+    <div class="card">
+      <div class="small">Score</div>
+      <div id="score" class="score">—</div>
+
+      <h2>Mistake tags</h2>
+      <div id="tags" class="box small">—</div>
+
+      <h2>Corrected Dutch</h2>
+      <div class="box"><pre id="corrected">—</pre></div>
+
+      <h2>More natural Dutch</h2>
+      <div class="box"><pre id="natural">—</pre></div>
+
+      <h2>Feedback</h2>
+      <div class="box"><pre id="feedback">—</pre></div>
+
+      <h2>Follow-up exercises</h2>
+      <div class="box"><ul id="followups"></ul></div>
+
+      <h2>What you did well</h2>
+      <div class="box"><ul id="positives"></ul></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const el = id => document.getElementById(id);
+
+el("check").onclick = async () => {
+  el("check").disabled = true;
+  el("check").textContent = "Checking…";
+
+  const payload = {
+    level: el("level").value,
+    focus: el("focus").value,
+    vocab: el("vocab").value,
+    english: el("english").value,
+    dutch: el("dutch").value,
+    noHints: el("noHints").checked,
+    strict: el("strict").checked
+  };
+
+  try {
+    const res = await fetch("/api/grade", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+
+    el("score").textContent = data.score ?? "—";
+    el("score").className = "score " + (data.score >= 80 ? "ok" : data.score < 50 ? "bad" : "");
+    el("tags").textContent = (data.mistake_tags || []).join(", ") || "—";
+    el("corrected").textContent = data.corrected_dutch || "—";
+    el("natural").textContent = data.natural_dutch || "—";
+    el("feedback").textContent = data.feedback || "—";
+
+    el("followups").innerHTML = "";
+    (data.followups || []).forEach(f => {
+      const li = document.createElement("li");
+      li.textContent = f;
+      el("followups").appendChild(li);
+    });
+
+    el("positives").innerHTML = "";
+    (data.positives || []).forEach(p => {
+      const li = document.createElement("li");
+      li.textContent = p;
+      el("positives").appendChild(li);
+    });
+
+  } catch (e) {
+    alert("Error: " + e.message);
+  }
+
+  el("check").disabled = false;
+  el("check").textContent = "Check";
+};
+</script>
+</body>
+</html>
